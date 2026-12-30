@@ -1,5 +1,7 @@
 # Wife-Convincing Mortgage Simulator
 
+**English** | [Español](README.es.md)
+
 You have enough savings to buy a house outright. Should you?
 
 This tool compares two ways of spending the same money:
@@ -13,9 +15,16 @@ Two houses, one per plan, change as you move through 30 years: how much of each 
 
 ## Run it
 
+You need [JDK 21 or later](https://adoptium.net/). Maven downloads itself. First, get the project:
+
+```bash
+git clone https://github.com/juanvrz/wife-convincing-mortgage-simulator.git
+cd wife-convincing-mortgage-simulator
+```
+
 ### Windows, with a double click
 
-Build the program once. You need JDK 21 or later with `JAVA_HOME` set.
+`JAVA_HOME` must point to the JDK. Build the program once:
 
 1. Double-click `desktop/Crear ejecutable.cmd`.
 2. Open `dist/simulator/simulator.exe`.
@@ -26,14 +35,14 @@ The program includes its own Java, so you can copy the whole `simulator` folder 
 
 ### From the command line
 
-You need JDK 21 or later. Maven downloads itself.
-
 ```bash
 cd backend
 ./mvnw spring-boot:run      # Windows: .\mvnw.cmd spring-boot:run
 ```
 
-Open <http://localhost:8080>. The page is in Spanish and English: it follows the browser's language, and two buttons switch it.
+Open <http://localhost:8080>. Press `Ctrl + C` in the terminal to stop it.
+
+The page is in Spanish and English: it follows the browser's language, and two buttons switch it.
 
 ## What the default example shows
 
@@ -51,7 +60,7 @@ The mortgage plan needs about 3.8% a year to break even. That is more than the 3
 ## How the comparison stays fair
 
 - Both plans start with the same savings, and no money is added later.
-- Both run through the same code. The only difference is the size of the loan.
+- Both run through the same code. Only the loan and the reserve to pay it change.
 - If the savings run out before the mortgage does, the instalments paid from your salary are charged to the mortgage plan.
 - Net worth is counted after the tax due on selling the investments.
 
