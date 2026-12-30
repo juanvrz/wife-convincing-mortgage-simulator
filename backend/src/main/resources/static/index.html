@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Al contado o con hipoteca?</title>
+<meta name="description" content="Compara pagar una casa al contado con dar una entrada e invertir el resto.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23257de0' d='M8 1 0 8h2v7h5v-4h2v4h5V8h2z'/></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>¿Al contado o con hipoteca?</h1>
+  <p>Tenemos dinero para pagar la casa entera. ¿La pagamos hoy, o damos una entrada e invertimos el resto?
+     Los dos planes empiezan con los mismos ahorros y el mismo dinero cada mes.</p>
+</header>
+
+<main>
+  <form id="form" novalidate>
+    <fieldset>
+      <legend>La casa</legend>
+      <label>Precio (€)<input name="housePrice" type="number" min="1000" max="100000000" step="any" value="250000" required></label>
+      <label>Gastos e impuestos de compra (%)<input name="purchaseCostsRate" data-percent type="number" min="0" max="20" step="any" value="10" required></label>
+    </fieldset>
+    <fieldset>
+      <legend>Nuestro dinero</legend>
+      <label>Ahorros hoy (€)<input name="initialSavings" type="number" min="0" max="1000000000" step="any" value="300000" required></label>
+      <label>Dinero al mes para cuota e inversión (€)<input name="monthlyBudget" type="number" min="0" max="1000000" step="any" value="1200" required></label>
+      <label>Colchón que no se invierte (€)<input name="cashBuffer" type="number" min="0" max="1000000000" step="any" value="10000" required></label>
+    </fieldset>
+    <fieldset>
+      <legend>La hipoteca</legend>
+      <label>Entrada (% del precio)<input name="downPaymentRate" data-percent type="number" min="5" max="95" step="any" value="20" required></label>
+      <label>Interés fijo, TIN (%)<input name="mortgageRate" data-percent type="number" min="0" max="20" step="any" value="3.07" required></label>
+      <label>Plazo (años)<input name="mortgageYears" type="number" min="1" max="40" step="1" value="30" required></label>
+    </fieldset>
+    <fieldset>
+      <legend>Lo que nadie sabe seguro</legend>
+      <label>Rentabilidad anual de la inversión (%)<input name="investmentReturn" data-percent type="number" min="-10" max="20" step="any" value="5" required></label>
+      <label>Subida anual de la vivienda (%)<input name="propertyAppreciation" data-percent type="number" min="-5" max="15" step="any" value="2" required></label>
+      <label>Inflación anual (%)<input name="inflation" data-percent type="number" min="0" max="20" step="any" value="2" required></label>
+    </fieldset>
+    <div class="actions">
+      <button type="submit">Calcular</button>
+      <button type="button" id="share" class="secondary">Copiar enlace con estos datos</button>
+      <span id="share-status" role="status"></span>
+    </div>
+  </form>
+
+  <p id="error" role="alert" hidden></p>
+
+  <div id="results" hidden>
+    <section aria-live="polite">
+      <h2 id="verdict"></h2>
+      <p id="verdict-detail"></p>
+      <p id="break-even"></p>
+      <div id="horizons"></div>
+    </section>
+
+    <section>
+      <h2>¿Y si las cosas no salen como esperamos?</h2>
+      <p>Cuánto le saca un plan al otro según cómo se porte la bolsa.</p>
+      <div class="scroll"><table id="scenarios"></table></div>
+    </section>
+
+    <section>
+      <h2>Año a año</h2>
+      <div class="toggle" role="group" aria-label="Qué se muestra en el gráfico">
+        <button type="button" data-measure="netWorth" aria-pressed="true">Patrimonio</button>
+        <button type="button" data-measure="available" aria-pressed="false">Dinero disponible</button>
+      </div>
+      <p id="measure-help"></p>
+      <ul class="legend">
+        <li><i class="cash"></i>Al contado</li>
+        <li><i class="mortgage"></i>Hipoteca e invertir</li>
+      </ul>
+      <div id="chart"></div>
+      <details>
+        <summary>Ver la tabla completa</summary>
+        <div class="scroll"><table id="yearly"></table></div>
+      </details>
+    </section>
+
+    <section>
+      <h2>Lo que los números no dicen</h2>
+      <ul class="notes">
+        <li><strong>La cuota es segura y la bolsa no.</strong> El plan con hipoteca solo funciona si no vendemos asustados cuando el mercado cae.</li>
+        <li><strong>Sin deudas se duerme mejor.</strong> Pagar al contado equivale a una inversión sin riesgo que rinde lo que cobraría el banco.</li>
+        <li><strong>Tener dinero a mano también vale.</strong> Con todo metido en la casa, un imprevisto grande obliga a pedir un préstamo o a vender.</li>
+        <li><strong>La subida de la vivienda no decide.</strong> La casa es la misma en los dos planes, así que suma igual en ambos.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>Simulación con rentabilidades constantes e impuestos del ahorro de España de 2026. Sirve para pensar, no es asesoramiento financiero.</p>
+</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --cash: #257de0;
+  --mortgage: #f47230;
+  --action: #1b64be;
+  --error: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --cash: #338ced;
+    --mortgage: #e76624;
+    --action: #2370cd;
+    --error: #ff8a80;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0 auto;
+  max-width: 1040px;
+  padding: 32px 20px;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 1.35rem; line-height: 1.3; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0 0 12px; max-width: 70ch; }
+header { margin-bottom: 24px; }
+header p, footer { color: var(--ink-2); }
+footer { font-size: .875rem; margin-top: 32px; }
+
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 20px 24px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+}
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+label { display: block; font-size: .875rem; color: var(--ink-2); margin-bottom: 12px; }
+input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+}
+input[aria-invalid="true"] { border-color: var(--error); }
+.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  color: #fff;
+  background: var(--action);
+  border: 1px solid var(--action);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.secondary, .toggle button { color: var(--ink); background: transparent; border-color: var(--axis); font-weight: 400; }
+:focus-visible { outline: 2px solid var(--cash); outline-offset: 2px; }
+
+#error { margin-top: 20px; color: var(--error); font-weight: 600; }
+#results { transition: opacity .15s; }
+#results.loading { opacity: .5; }
+section { margin-top: 40px; }
+
+#horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 20px; }
+.horizon { padding: 16px; background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; }
+.horizon h3 { margin: 0; font-size: 1rem; font-weight: 400; color: var(--ink-2); }
+.horizon .amount { font-size: 1.75rem; font-weight: 600; margin: 4px 0 0; }
+.horizon p { margin: 0 0 4px; }
+.horizon dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 12px 0 0; font-size: .875rem; }
+.horizon dt { color: var(--ink-2); }
+.horizon dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+th, td { padding: 8px 12px 8px 0; text-align: right; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { color: var(--ink-2); font-weight: 400; }
+tbody th { font-weight: 400; }
+td small { display: block; color: var(--ink-2); }
+
+.toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+.toggle button { padding: 6px 14px; }
+.toggle button[aria-pressed="true"] { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 20px; list-style: none; padding: 0; margin: 0 0 8px; font-size: .875rem; color: var(--ink-2); }
+i.cash, i.mortgage { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+i.cash { background: var(--cash); }
+i.mortgage { background: var(--mortgage); }
+
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; touch-action: pan-y; }
+#chart text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+#chart .grid { stroke: var(--grid); }
+#chart .base, #chart .cursor { stroke: var(--axis); }
+#chart path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#chart path.cash { stroke: var(--cash); }
+#chart path.mortgage { stroke: var(--mortgage); }
+#chart circle { stroke: var(--page); stroke-width: 2; }
+#chart circle.cash { fill: var(--cash); }
+#chart circle.mortgage { fill: var(--mortgage); }
+.tooltip {
+  position: absolute; top: 0; pointer-events: none; padding: 8px 12px; font-size: .875rem; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+}
+.tooltip div { color: var(--ink-2); }
+.tooltip strong { color: var(--ink); }
+details { margin-top: 16px; }
+summary { cursor: pointer; }
+.notes { padding-left: 20px; max-width: 70ch; }
+.notes li { margin-bottom: 8px; }
+
+@media (max-width: 520px) {
+  #scenarios { font-size: .8125rem; }
+  #scenarios th, #scenarios td { white-space: normal; padding-right: 8px; vertical-align: top; }
+  #scenarios th:last-child, #scenarios td:last-child { padding-right: 0; }
+}
