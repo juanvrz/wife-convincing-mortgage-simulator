@@ -9,7 +9,7 @@ Run from `backend/` (on Windows PowerShell, use `.\mvnw.cmd`):
 - Tests: `./mvnw clean test`
 - One test class: `./mvnw test -Dtest=SimulationServiceTest`
 - Run: `./mvnw spring-boot:run`, then open http://localhost:8080
-- Windows program: `desktop/build.ps1`, which writes to `dist/` (not committed)
+- Windows program: `../desktop/build.ps1`, which writes to `dist/` (not committed)
 
 ## Layout
 
