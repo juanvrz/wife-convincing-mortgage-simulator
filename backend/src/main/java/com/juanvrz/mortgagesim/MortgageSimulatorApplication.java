@@ -1,4 +1,4 @@
-package com.wifeconvincer.mortgage;
+package com.juanvrz.mortgagesim;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
