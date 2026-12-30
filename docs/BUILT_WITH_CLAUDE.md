@@ -9,6 +9,7 @@ Most of this repository was written by Claude Code (Claude Opus 5.6) under Juan'
 - Had the idea: compare paying in cash with a down payment plus investing, over the short, medium and long term.
 - Asked for a plan before any code, reviewed it and approved it.
 - Set the rules of the comparison: same starting money, same monthly money, and the freed instalment is invested.
+- Tried the first version and asked for a program that opens with a double click.
 - Set the limits: work on a branch, small commits, no pushes to `main`, no force pushes, and Juan does the merge.
 
 **Claude**
@@ -22,6 +23,7 @@ Most of this repository was written by Claude Code (Claude Opus 5.6) under Juan'
 - Unit tests use cases that can be worked out by hand. With no investment return, for example, the mortgage plan must lose exactly the interest it paid.
 - Other tests check properties: house price growth must not change the difference, and the winner must flip around the break-even return.
 - The page was opened in headless Chrome at desktop and phone widths, in light and dark mode, with valid and invalid inputs. That caught two problems on phones: scenario amounts pushed off screen and overlapping axis labels.
+- The Windows program was launched for real: it started, answered requests, reused the running copy on a second launch, and left no process behind when closed.
 
 No financial professional has reviewed the model. Its limits are listed in [MODEL.md](MODEL.md).
 

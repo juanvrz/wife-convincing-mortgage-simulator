@@ -9,12 +9,14 @@ Run from `backend/` (on Windows PowerShell, use `.\mvnw.cmd`):
 - Tests: `./mvnw clean test`
 - One test class: `./mvnw test -Dtest=SimulationServiceTest`
 - Run: `./mvnw spring-boot:run`, then open http://localhost:8080
+- Windows program: `desktop/build.ps1`, which writes to `dist/` (not committed)
 
 ## Layout
 
 - `backend/src/main/java/com/juanvrz/mortgagesim/service`: the engine. `PlanSimulator` runs one plan; `SimulationService` compares them.
 - `.../controller`: REST API and error handling. `.../model`: request and response records.
 - `backend/src/main/resources/static`: the web page, plain JavaScript with no build step.
+- `.../desktop`: launcher used only by the packaged `.exe`, switched on by `-Dmortgagesim.desktop=true`.
 - `docs/MODEL.md`: formulas, assumptions and limits.
 
 ## Rules

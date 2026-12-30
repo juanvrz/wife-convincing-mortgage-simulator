@@ -13,6 +13,19 @@ It shows which plan leaves you wealthier after 5, 15 and 30 years, and how easil
 
 ## Run it
 
+### Windows, with a double click
+
+Build the program once. You need JDK 21 or later with `JAVA_HOME` set.
+
+1. Double-click `desktop/Crear ejecutable.cmd`.
+2. Open `dist/Simulador de hipoteca/Simulador de hipoteca.exe`.
+
+The browser opens by itself. A small window stays open while the simulator runs, and closing it switches everything off.
+
+The program includes its own Java, so you can copy the whole `Simulador de hipoteca` folder to another Windows PC. The `.exe` does not work without the files next to it. Windows may show a warning there, because the program is not signed.
+
+### From the command line
+
 You need JDK 21 or later. Maven downloads itself.
 
 ```bash
@@ -58,6 +71,17 @@ curl http://localhost:8080/api/simulations -H "Content-Type: application/json" -
 
 Errors are problem details with a `code`: `INVALID_INPUT` (400), or `CANNOT_BUY_IN_CASH` and `CANNOT_PAY_INSTALMENTS` (422). `GET /api/health` returns `ok`.
 
+## Where things are
+
+```
+backend/   Java engine, REST API and tests
+  src/main/resources/static/   the web page (HTML, CSS and JavaScript)
+desktop/   script and icon for the Windows program
+docs/      the model, and how this was built
+```
+
+There is no separate `frontend/` project. The page is three plain files with nothing to compile, and Spring Boot serves whatever is in `static/`, so one program runs everything.
+
 ## Tests
 
 ```bash
@@ -65,7 +89,7 @@ cd backend
 ./mvnw clean test
 ```
 
-GitHub Actions runs them on every push.
+GitHub Actions runs them on every push and builds the Windows program.
 
 ## Built with Claude Code
 
