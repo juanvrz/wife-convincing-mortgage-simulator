@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Al contado o con hipoteca?</title>
+<meta name="description" content="">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23e8562a' d='M8 1 0 8h2v7h5v-4h2v4h5V8h2z'/></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <section class="stage">
+    <div class="languages" role="group" data-i18n-label="language">
+      <button type="button" data-language="es" lang="es">Español</button>
+      <button type="button" data-language="en" lang="en">English</button>
+    </div>
+    <h1 data-i18n="title"></h1>
+    <p id="error" role="alert" hidden></p>
+    <div class="result" hidden>
+      <p id="verdict" aria-live="polite"></p>
+      <div id="scene" aria-hidden="true"><div id="sun"></div></div>
+    </div>
+  </section>
+
+  <form id="form" novalidate>
+    <p data-i18n="intro"></p>
+    <fieldset>
+      <legend data-i18n="house"></legend>
+      <label><span data-i18n="housePrice"></span><input name="housePrice" type="number" min="1000" max="100000000" step="any" value="250000" required><i>€</i></label>
+      <label><span data-i18n="purchaseCostsRate"></span><input name="purchaseCostsRate" data-percent type="number" min="0" max="20" step="any" value="10" required><i>%</i></label>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="money"></legend>
+      <label><span data-i18n="initialSavings"></span><input name="initialSavings" type="number" min="0" max="1000000000" step="any" value="300000" required><i>€</i></label>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="loan"></legend>
+      <label><span data-i18n="downPaymentRate"></span><input name="downPaymentRate" data-percent type="number" min="5" max="95" step="any" value="20" required><i>%</i></label>
+      <label><span data-i18n="mortgageRate"></span><input name="mortgageRate" data-percent type="number" min="0" max="20" step="any" value="3.07" required><i>%</i></label>
+      <label><span data-i18n="mortgageYears"></span><input name="mortgageYears" type="number" min="1" max="40" step="1" value="30" required><i data-i18n="yearsUnit"></i></label>
+      <label><span data-i18n="instalmentReserve"></span><input name="instalmentReserve" type="number" min="0" max="1000000000" step="any" value="50000" required><i>€</i></label>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="unknowns"></legend>
+      <label><span data-i18n="investmentReturn"></span><input name="investmentReturn" data-percent type="number" min="-10" max="20" step="any" value="5" required><i>%</i></label>
+      <label><span data-i18n="propertyAppreciation"></span><input name="propertyAppreciation" data-percent type="number" min="-5" max="15" step="any" value="2" required><i>%</i></label>
+      <label><span data-i18n="inflation"></span><input name="inflation" data-percent type="number" min="0" max="20" step="any" value="2" required><i>%</i></label>
+    </fieldset>
+    <button type="button" id="share" data-i18n="share"></button>
+    <p id="share-status" role="status"></p>
+  </form>
+
+  <div class="result details" hidden>
+    <section class="timeline">
+      <div class="scrubber">
+        <button type="button" id="play" data-i18n-label="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg></button>
+        <input type="range" id="year" min="0" max="30" step="1" value="30" data-i18n-label="yearSlider">
+        <output id="year-label" for="year"></output>
+      </div>
+      <div id="horizons" role="group" data-i18n-label="horizonsLabel"></div>
+      <div id="plans"></div>
+      <p id="scene-key" class="quiet"></p>
+    </section>
+
+    <section>
+      <h2 data-i18n="dayOneTitle"></h2>
+      <p data-i18n="dayOneHelp"></p>
+      <div id="day-one"></div>
+      <p id="reserve"></p>
+    </section>
+
+    <section>
+      <h2 data-i18n="returnTitle"></h2>
+      <p id="break-even"></p>
+      <div class="tipping">
+        <output id="return-label" for="return"></output>
+        <input type="range" id="return" min="-2" max="12" step="0.1" data-i18n-label="investmentReturn">
+        <div id="tipping-mark"></div>
+        <div class="sides"><span data-i18n="cashWins"></span><span data-i18n="mortgageWins"></span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-i18n="scenariosTitle"></h2>
+      <p id="scenarios-help"></p>
+      <div class="sides"><span data-i18n="cash"></span><span data-i18n="mortgage"></span></div>
+      <ul id="scenarios"></ul>
+    </section>
+
+    <section>
+      <h2 data-i18n="yearByYear"></h2>
+      <div class="tabs" role="group" data-i18n-label="chartOptions">
+        <button type="button" data-measure="netWorth" aria-pressed="true" data-i18n="netWorth"></button>
+        <button type="button" data-measure="available" aria-pressed="false" data-i18n="available"></button>
+      </div>
+      <p id="measure-help" class="quiet"></p>
+      <ul class="legend">
+        <li><i class="cash"></i><span data-i18n="cash"></span></li>
+        <li><i class="mortgage"></i><span data-i18n="mortgage"></span></li>
+      </ul>
+      <div id="chart"></div>
+      <details>
+        <summary data-i18n="showTable"></summary>
+        <div class="scroll"><table id="yearly"></table></div>
+      </details>
+    </section>
+
+    <section>
+      <h2 data-i18n="debateTitle"></h2>
+      <div class="debate">
+        <div class="cash">
+          <h3 data-i18n="cash"></h3>
+          <p data-i18n="cashArgument1"></p>
+          <p data-i18n="cashArgument2"></p>
+        </div>
+        <div class="mortgage">
+          <h3 data-i18n="mortgage"></h3>
+          <p data-i18n="mortgageArgument1"></p>
+          <p data-i18n="mortgageArgument2"></p>
+        </div>
+      </div>
+      <p data-i18n="housePriceNote"></p>
+      <p class="quiet" data-i18n="footer"></p>
+    </section>
+  </div>
+</main>
+<script src="app.js" type="module"></script>
+</body>
+</html>

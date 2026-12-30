@@ -1,9 +1,8 @@
 package com.juanvrz.mortgagesim.model;
 
 public enum PlanId {
-    EARLY_MORTGAGE("Buy early with small down payment"),
-    LATE_MORTGAGE("Save longer, buy with large down payment"),
-    CASH_PURCHASE("Save until buying outright");
+    CASH_PURCHASE("Pay for the house in cash"),
+    MORTGAGE_AND_INVEST("Pay a down payment and invest the rest");
 
     private final String displayName;
 

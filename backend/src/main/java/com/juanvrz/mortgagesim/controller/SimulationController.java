@@ -1,0 +1,26 @@
+package com.juanvrz.mortgagesim.controller;
+
+import com.juanvrz.mortgagesim.model.SimulationRequest;
+import com.juanvrz.mortgagesim.model.SimulationResult;
+import com.juanvrz.mortgagesim.service.SimulationService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/simulations")
+public class SimulationController {
+
+    private final SimulationService service;
+
+    public SimulationController(SimulationService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    public SimulationResult simulate(@Valid @RequestBody SimulationRequest request) {
+        return service.simulate(request);
+    }
+}
