@@ -1,7 +1,7 @@
-# Builds dist\Simulador de hipoteca\Simulador de hipoteca.exe, with Java included.
+# Builds dist\simulator\simulator.exe, with Java included.
 # Needs JDK 21 or later. Run it by double-clicking "Crear ejecutable.cmd".
 $ErrorActionPreference = 'Stop'
-$name = 'Simulador de hipoteca'
+$name = 'simulator'
 $root = Split-Path $PSScriptRoot -Parent
 $backend = Join-Path $root 'backend'
 $dist = Join-Path $root 'dist'
@@ -14,7 +14,7 @@ if (-not $jpackage -or -not (Test-Path $jpackage)) {
     $jpackage = $command.Source
 }
 
-if (Get-Process -Name $name -ErrorAction SilentlyContinue) {
+if (Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" }) {
     throw "Close '$name' before building it again."
 }
 

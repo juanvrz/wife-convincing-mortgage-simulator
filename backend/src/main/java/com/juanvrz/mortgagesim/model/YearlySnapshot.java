@@ -7,7 +7,10 @@ import java.math.BigDecimal;
  *
  * @param investments market value of the portfolio, before tax
  * @param latentTax   tax due if the whole portfolio were sold now
- * @param netWorth    propertyValue - mortgageDebt + cash + investments - latentTax
+ * @param cash        what is left of the instalment reserve
+ * @param outsideMoney what the instalments paid with money from outside would be worth, after tax,
+ *                    had that money been invested instead; zero while the savings last
+ * @param netWorth    propertyValue - mortgageDebt + cash + investments - latentTax - outsideMoney
  */
 public record YearlySnapshot(
         int year,
@@ -16,6 +19,7 @@ public record YearlySnapshot(
         BigDecimal investments,
         BigDecimal cash,
         BigDecimal latentTax,
+        BigDecimal outsideMoney,
         BigDecimal interestPaidThisYear,
         BigDecimal netWorth
 ) {}

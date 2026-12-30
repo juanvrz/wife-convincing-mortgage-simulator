@@ -15,17 +15,18 @@ Run from `backend/` (on Windows PowerShell, use `.\mvnw.cmd`):
 
 - `backend/src/main/java/com/juanvrz/mortgagesim/service`: the engine. `PlanSimulator` runs one plan; `SimulationService` compares them.
 - `.../controller`: REST API and error handling. `.../model`: request and response records.
-- `backend/src/main/resources/static`: the web page, plain JavaScript with no build step.
+- `backend/src/main/resources/static`: the web page, plain JavaScript with no build step. `app.js` has the form and results, `scene.js` the two houses, `i18n.js` the texts.
 - `.../desktop`: launcher used only by the packaged `.exe`, switched on by `-Dmortgagesim.desktop=true`.
 - `docs/MODEL.md`: formulas, assumptions and limits.
 
 ## Rules
 
-- Both plans must go through `PlanSimulator.run` and differ only in the loan. Never add logic that favours one plan.
+- Both plans must go through `PlanSimulator.run` and differ only in the loan and its reserve for instalments. The savings are the only money: do not add monthly contributions. Never add logic that favours one plan.
 - The page must show unfavourable scenarios as clearly as favourable ones.
 - When the model changes, update `docs/MODEL.md`, and the README example if its figures move.
 - Test the engine with figures that can be worked out by hand.
+- Blue always means the cash plan and orange the mortgage plan. Everything drawn in the scene stands for a real figure.
 - Rates are fractions in the API (0.03) and percentages in the page (3).
-- Code, commits and docs in English; the page in Spanish.
+- Code, commits and docs in English. Page texts live in `static/i18n.js`: add every text in Spanish and English.
 - Do not add dependencies without asking.
 - In the page, insert text with `textContent`, never `innerHTML`.

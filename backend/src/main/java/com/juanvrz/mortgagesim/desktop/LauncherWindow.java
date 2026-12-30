@@ -7,6 +7,8 @@ import java.awt.Font;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.util.Locale;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -20,12 +22,14 @@ import javax.swing.UIManager;
 /** Small control window. Closing it stops the simulator. */
 final class LauncherWindow {
 
-    private static final String TITLE = "Simulador de hipoteca";
+    /** Spanish, or a language of Spain on the computer: Spanish texts. Anything else: English. */
+    private static final boolean SPANISH = Set.of("es", "ca", "eu", "gl").contains(Locale.getDefault().getLanguage());
+    private static final String TITLE = text("Simulador de hipoteca", "Mortgage simulator");
 
     private final JFrame frame = new JFrame(TITLE);
-    private final JLabel status = new JLabel("Arrancando…");
-    private final JLabel detail = new JLabel("Tarda unos segundos.");
-    private final JButton browse = new JButton("Abrir en el navegador");
+    private final JLabel status = new JLabel(text("Arrancando…", "Starting…"));
+    private final JLabel detail = new JLabel(text("Tarda unos segundos.", "This takes a few seconds."));
+    private final JButton browse = new JButton(text("Abrir en el navegador", "Open in browser"));
 
     private URI url;
 
@@ -36,7 +40,7 @@ final class LauncherWindow {
         text.add(status, BorderLayout.NORTH);
         text.add(detail, BorderLayout.CENTER);
 
-        JButton stop = new JButton("Apagar");
+        JButton stop = new JButton(text("Apagar", "Stop"));
         stop.addActionListener(event -> System.exit(0));
         browse.setEnabled(false);
         browse.addActionListener(event -> openBrowser(url));
@@ -62,6 +66,10 @@ final class LauncherWindow {
         frame.setVisible(true);
     }
 
+    private static String text(String spanish, String english) {
+        return SPANISH ? spanish : english;
+    }
+
     static LauncherWindow open() {
         LauncherWindow[] window = new LauncherWindow[1];
         try {
@@ -76,9 +84,10 @@ final class LauncherWindow {
     void ready(URI address) {
         SwingUtilities.invokeLater(() -> {
             url = address;
-            status.setText("El simulador está en marcha");
-            detail.setText("<html>Se abre en el navegador: " + address
-                    + "<br>Cierra esta ventana cuando termines para apagarlo.</html>");
+            status.setText(text("El simulador está en marcha", "The simulator is running"));
+            detail.setText("<html>" + text("Se abre en el navegador: ", "It opens in your browser: ") + address + "<br>"
+                    + text("Cierra esta ventana cuando termines para apagarlo.",
+                            "Close this window when you finish to stop it.") + "</html>");
             browse.setEnabled(true);
             browse.requestFocusInWindow();
             frame.pack();
@@ -88,7 +97,8 @@ final class LauncherWindow {
 
     void failed(Exception cause) {
         SwingUtilities.invokeLater(() -> {
-            JOptionPane.showMessageDialog(frame, "El simulador no ha podido arrancar.\n" + cause.getMessage(),
+            JOptionPane.showMessageDialog(frame, text("El simulador no ha podido arrancar.",
+                    "The simulator could not start.") + "\n" + cause.getMessage(),
                     TITLE, JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         });
@@ -98,7 +108,8 @@ final class LauncherWindow {
         try {
             Desktop.getDesktop().browse(address);
         } catch (IOException | UnsupportedOperationException e) {
-            JOptionPane.showMessageDialog(null, "Abre esta dirección en tu navegador:\n" + address,
+            JOptionPane.showMessageDialog(null, text("Abre esta dirección en tu navegador:",
+                    "Open this address in your browser:") + "\n" + address,
                     TITLE, JOptionPane.INFORMATION_MESSAGE);
         }
     }

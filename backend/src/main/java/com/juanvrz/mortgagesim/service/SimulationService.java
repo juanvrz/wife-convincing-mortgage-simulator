@@ -68,19 +68,13 @@ public class SimulationService {
 
     private static ScenarioResult scenario(SimulationRequest request, double loan, List<Term> terms,
                                            Scenario scenario, Market market) {
-        List<Difference> differences = List.of();
-        boolean affordable = true;
-        try {
-            Run cash = PlanSimulator.run(request, 0, market);
-            Run mortgage = PlanSimulator.run(request, loan, market);
-            differences = terms.stream()
-                    .map(term -> new Difference(term.years(),
-                            euros(mortgage.netWorthAt(term.years()) - cash.netWorthAt(term.years()))))
-                    .toList();
-        } catch (InsufficientFundsException e) {
-            affordable = false;
-        }
-        return new ScenarioResult(scenario, rate(market.laterReturn()), affordable, differences);
+        Run cash = PlanSimulator.run(request, 0, market);
+        Run mortgage = PlanSimulator.run(request, loan, market);
+        List<Difference> differences = terms.stream()
+                .map(term -> new Difference(term.years(),
+                        euros(mortgage.netWorthAt(term.years()) - cash.netWorthAt(term.years()))))
+                .toList();
+        return new ScenarioResult(scenario, rate(market.laterReturn()), mortgage.fundsRunOutYear(), differences);
     }
 
     /** Bisection: the mortgage plan holds more investments, so a higher return favours it. */
@@ -103,12 +97,8 @@ public class SimulationService {
 
     private static double mortgageAdvantage(SimulationRequest request, double loan, int years, double annualReturn) {
         Market market = Market.steady(annualReturn);
-        try {
-            return PlanSimulator.run(request, loan, market).netWorthAt(years)
-                    - PlanSimulator.run(request, 0, market).netWorthAt(years);
-        } catch (InsufficientFundsException e) {
-            return Double.NEGATIVE_INFINITY; // Running out of money counts as losing.
-        }
+        return PlanSimulator.run(request, loan, market).netWorthAt(years)
+                - PlanSimulator.run(request, 0, market).netWorthAt(years);
     }
 
     private static PlanResult toResult(PlanId id, Run run) {
@@ -116,13 +106,14 @@ public class SimulationService {
         for (int year = 0; year < run.years().size(); year++) {
             YearEnd end = run.years().get(year);
             snapshots.add(new YearlySnapshot(year, euros(end.property()), euros(end.debt()),
-                    euros(end.investments()), euros(end.cash()), euros(end.latentTax()),
+                    euros(end.investments()), euros(end.cash()), euros(end.latentTax()), euros(end.outsideMoney()),
                     euros(end.interestPaid()), euros(end.netWorth())));
         }
         return new PlanResult(id,
                 snapshots.get(0).investments(),
                 euros(run.years().stream().mapToDouble(YearEnd::interestPaid).sum()),
                 snapshots.get(snapshots.size() - 1).netWorth(),
+                run.fundsRunOutYear(),
                 snapshots);
     }
 

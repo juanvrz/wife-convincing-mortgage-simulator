@@ -11,16 +11,20 @@ loan            = house price × (1 − down payment rate)     (zero when paying
 money left over = savings − house price × (1 + purchase costs rate) + loan
 ```
 
-The money left over fills the cash buffer first. The rest is invested.
+The cash plan invests all the money left over. The mortgage plan first sets aside the reserve for instalments and invests the rest in one go. No money is added later, in either plan.
 
 ## Every month
 
-1. Investments grow by `(1 + annual return)^(1/12) − 1`.
-2. The instalment is paid, if there is still a mortgage.
-3. If the budget covers the instalment, what remains tops up the buffer and is then invested.
-4. If it does not, the shortfall comes from the buffer, and then from selling investments.
+1. Investments grow by `(1 + annual return)^(1/12) − 1`. The reserve earns nothing.
+2. The instalment is paid from the reserve.
+3. When the reserve is empty, investments are sold to pay it, tax included.
+4. If the investments run out too, the instalment is paid with outside money, such as a salary.
 
-When the mortgage ends the instalment is zero, so the whole budget is invested.
+If the mortgage ends before the reserve does, what is left of it is invested.
+
+### Outside money
+
+Instalments paid with outside money are a cost of the mortgage plan. They are subtracted at what that money would be worth, after tax, had it been invested at the same return. Without this, the mortgage plan would be getting free money.
 
 The instalment uses French amortisation, with `i` = nominal annual rate / 12 and `n` = number of months:
 
@@ -45,14 +49,14 @@ Each sale is part gain and part original money, in the same proportion as the wh
 ## Net worth
 
 ```
-net worth = house value − debt + cash + investments − tax due if all investments were sold now
+net worth = house value − debt + reserve + investments − tax due if all investments were sold now − outside money
 ```
 
 Assuming one single sale pushes gains into the higher brackets, so the tax is on the high side for both plans.
 
 ## Break-even return and scenarios
 
-The break-even return is the annual return at which both plans tie, searched between −10% and 30%. If the money runs out at some return, the mortgage plan counts as losing there.
+The break-even return is the annual return at which both plans tie, searched between −10% and 30%.
 
 Four scenarios change only the investment return: 3 points lower, as entered, 3 points higher, and a 35% fall in year one followed by the entered return. The 3 points and the 35% are illustrative choices, not forecasts.
 
@@ -64,7 +68,7 @@ Four scenarios change only the investment return: 3 points lower, as entered, 3 
 | Purchase costs | 10% | Rough figure for tax, notary and registry. It varies by region |
 | Investment return | 5% | Assumption, after fund fees |
 | House price growth and inflation | 2% | Assumption |
-| House price, savings, budget, buffer | | Made-up example |
+| House price, savings, reserve | | Made-up example |
 
 ## What it leaves out
 
@@ -74,7 +78,8 @@ Four scenarios change only the investment return: 3 points lower, as entered, 3 
 - **Tax on selling the house, wealth tax and mortgage tax relief.**
 - **Offsetting investment losses** against gains.
 - **Owning costs** such as property tax, community fees and repairs. They are the same in both plans.
-- **A budget that grows** with salary or inflation.
+- **Saving from a salary.** The simulation follows the money you have today and nothing else.
+- **Interest on the reserve.** Keeping it in a savings account would help the mortgage plan.
 
 House price growth never changes the winner, because both plans own the same house. A test checks this.
 

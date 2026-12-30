@@ -19,9 +19,9 @@ class SimulationControllerTest {
 
     private static final String VALID = """
             {"housePrice": 250000, "purchaseCostsRate": 0.10, "initialSavings": 300000,
-             "monthlyBudget": 1200, "downPaymentRate": 0.20, "mortgageRate": 0.0307,
+             "downPaymentRate": 0.20, "mortgageRate": 0.0307,
              "mortgageYears": 30, "investmentReturn": 0.05, "propertyAppreciation": 0.02,
-             "inflation": 0.02, "cashBuffer": 10000, "simulationYears": 30}
+             "inflation": 0.02, "instalmentReserve": 50000, "simulationYears": 30}
             """;
 
     @Autowired

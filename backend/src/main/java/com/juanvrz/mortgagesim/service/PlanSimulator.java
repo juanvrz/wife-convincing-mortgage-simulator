@@ -1,7 +1,6 @@
 package com.juanvrz.mortgagesim.service;
 
 import com.juanvrz.mortgagesim.model.SimulationRequest;
-import com.juanvrz.mortgagesim.service.InsufficientFundsException.Reason;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,13 +18,14 @@ final class PlanSimulator {
     }
 
     record YearEnd(double property, double debt, double investments, double cash,
-                   double latentTax, double interestPaid) {
+                   double latentTax, double outsideMoney, double interestPaid) {
         double netWorth() {
-            return property - debt + cash + investments - latentTax;
+            return property - debt + cash + investments - latentTax - outsideMoney;
         }
     }
 
-    record Run(double monthlyPayment, List<YearEnd> years) {
+    /** @param fundsRunOutYear first year that needed outside money, or null if none did */
+    record Run(double monthlyPayment, Integer fundsRunOutYear, List<YearEnd> years) {
         double netWorthAt(int year) {
             return years.get(year).netWorth();
         }
@@ -35,25 +35,27 @@ final class PlanSimulator {
 
     static Run run(SimulationRequest request, double loan, Market market) {
         double price = request.housePrice().doubleValue();
-        double budget = request.monthlyBudget().doubleValue();
-        double buffer = request.cashBuffer().doubleValue();
         double appreciation = request.propertyAppreciation().doubleValue();
 
         double upfront = price * (1 + request.purchaseCostsRate().doubleValue()) - loan;
         double left = request.initialSavings().doubleValue() - upfront;
         if (left < -0.005) {
-            throw new InsufficientFundsException(Reason.CANNOT_BUY_IN_CASH,
-                    "Initial savings do not cover the purchase");
+            throw new InsufficientFundsException("Initial savings do not cover the purchase");
         }
         left = Math.max(0, left);
 
         Mortgage mortgage = new Mortgage(loan, request.mortgageRate().doubleValue(), request.mortgageYears());
+        // Without a loan there are no instalments to reserve money for.
+        double cash = loan > 0 ? Math.min(left, request.instalmentReserve().doubleValue()) : 0;
         Portfolio portfolio = new Portfolio();
-        double cash = Math.min(left, buffer);
         portfolio.buy(left - cash);
+        // Instalments the savings could not pay. They are charged at what that money would have
+        // earned invested; otherwise the mortgage plan would be getting it for free.
+        Portfolio outside = new Portfolio();
+        Integer fundsRunOutYear = null;
 
         List<YearEnd> years = new ArrayList<>();
-        years.add(new YearEnd(price, loan, portfolio.value(), cash, 0, 0));
+        years.add(new YearEnd(price, loan, portfolio.value(), cash, 0, 0, 0));
 
         for (int year = 1; year <= request.simulationYears(); year++) {
             portfolio.startYear();
@@ -63,26 +65,28 @@ final class PlanSimulator {
 
             for (int month = 0; month < 12; month++) {
                 portfolio.grow(monthlyReturn);
-                double spare = budget - mortgage.paymentDue();
-                interest += mortgage.payInstalment();
+                outside.grow(monthlyReturn);
 
-                if (spare >= 0) {
-                    double toBuffer = Math.min(spare, Math.max(0, buffer - cash));
-                    cash += toBuffer;
-                    portfolio.buy(spare - toBuffer);
-                } else {
-                    double fromCash = Math.min(cash, -spare);
-                    cash -= fromCash;
-                    double stillNeeded = -spare - fromCash;
-                    if (stillNeeded > 0 && !portfolio.sellForNet(stillNeeded)) {
-                        throw new InsufficientFundsException(Reason.CANNOT_PAY_INSTALMENTS,
-                                "The money runs out in year " + year + " of the mortgage");
-                    }
+                double due = loan > 0 ? mortgage.paymentDue() : 0;
+                interest += mortgage.payInstalment();
+                double fromCash = Math.min(cash, due);
+                cash -= fromCash;
+                due -= fromCash;
+                if (due > 0) {
+                    due -= portfolio.sellForNet(due);
+                }
+                if (due > 0.005) {
+                    outside.buy(due);
+                    fundsRunOutYear = fundsRunOutYear == null ? Integer.valueOf(year) : fundsRunOutYear;
+                }
+                if (mortgage.isRepaid() && cash > 0) {
+                    portfolio.buy(cash); // The reserve has done its job.
+                    cash = 0;
                 }
             }
-            years.add(new YearEnd(price * Math.pow(1 + appreciation, year), mortgage.debt(),
-                    portfolio.value(), cash, portfolio.latentTax(), interest));
+            years.add(new YearEnd(price * Math.pow(1 + appreciation, year), mortgage.debt(), portfolio.value(),
+                    cash, portfolio.latentTax(), outside.valueAfterTax(), interest));
         }
-        return new Run(mortgage.payment(), years);
+        return new Run(mortgage.payment(), fundsRunOutYear, years);
     }
 }

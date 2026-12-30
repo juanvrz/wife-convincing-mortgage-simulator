@@ -1,51 +1,41 @@
+import { language, setLanguage, t, translatePage } from './i18n.js';
+import { drawScene } from './scene.js';
+import { el, svg } from './dom.js';
+
 const SIMULATION_YEARS = 30;
 const CASH = 'CASH_PURCHASE';
-const TERMS = { SHORT: 'Corto plazo', MEDIUM: 'Medio plazo', LONG: 'Largo plazo' };
-const MEASURES = {
-  netWorth: 'Casa más inversiones y efectivo, menos la deuda y los impuestos de vender la inversión.',
-  available: 'Efectivo más inversiones, descontados los impuestos de vender. No incluye la casa ni resta la deuda.',
-};
+const MORTGAGE = 'MORTGAGE_AND_INVEST';
+const PLAY_MILLISECONDS = 2400;
 
-const form = document.getElementById('form');
-const results = document.getElementById('results');
-const errorBox = document.getElementById('error');
-const fields = [...form.querySelectorAll('input')];
+const $ = id => document.getElementById(id);
+const form = $('form');
+const fields = [...form.querySelectorAll('input[name]')];
+const returnField = form.elements.investmentReturn;
+const results = [...document.querySelectorAll('.result')];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let simulation;
+let request; // The inputs that produced the simulation on screen.
+let year = SIMULATION_YEARS;
+let horizon = 2; // Index of the 5, 15 or 30 year comparison in use.
 let measure = 'netWorth';
 
-const euros = value => new Intl.NumberFormat('es-ES',
-  { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' }).format(value);
-const number = value => new Intl.NumberFormat('es-ES', { useGrouping: 'always' }).format(value);
-const percent = value => new Intl.NumberFormat('es-ES',
-  { style: 'percent', maximumFractionDigits: 1 }).format(value);
-
-/** Creates an element. Text always goes through textContent, never innerHTML. */
-function el(tag, { text, className } = {}, ...children) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (className) node.className = className;
-  node.append(...children);
-  return node;
-}
-
-function svg(tag, attributes, text) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+const format = (value, options) => new Intl.NumberFormat(t('locale'), options).format(value);
+const number = value => format(value, { useGrouping: 'always' });
+const euros = value => format(value, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });
+const percent = value => format(value, { style: 'percent', maximumFractionDigits: 1 });
+const compactEuros = value => format(value, { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 });
 
 /* ---------- Form ---------- */
 
 function readForm() {
-  const request = { simulationYears: SIMULATION_YEARS };
+  const values = { simulationYears: SIMULATION_YEARS };
   for (const field of fields) {
     const value = field.valueAsNumber;
     // Round so that 3.07% is sent as 0.0307 and not 0.030699999999999998.
-    request[field.name] = 'percent' in field.dataset ? Number((value / 100).toFixed(8)) : value;
+    values[field.name] = 'percent' in field.dataset ? Number((value / 100).toFixed(8)) : value;
   }
-  return request;
+  return values;
 }
 
 function firstInvalidField() {
@@ -53,167 +43,269 @@ function firstInvalidField() {
   return fields.find(field => !field.checkValidity());
 }
 
-function labelOf(field) {
-  return field.closest('label').firstChild.textContent;
-}
-
+/** Keeps the last good result on screen, faded, so the page does not jump while typing. */
 function showError(message) {
-  errorBox.textContent = message;
-  errorBox.hidden = false;
-  results.hidden = true;
+  $('error').textContent = message;
+  $('error').hidden = false;
+  results.forEach(node => node.classList.add('stale'));
 }
 
 function explainProblem(problem) {
   if (problem.code === 'CANNOT_BUY_IN_CASH') {
     const { housePrice, purchaseCostsRate } = readForm();
-    return `Con esos ahorros no se puede pagar la casa al contado: hacen falta ${euros(housePrice * (1 + purchaseCostsRate))} con los gastos incluidos.`;
+    return t('errorCash', euros(housePrice * (1 + purchaseCostsRate)));
   }
-  if (problem.code === 'CANNOT_PAY_INSTALMENTS') {
-    return 'Con estos datos el dinero se acaba antes de terminar de pagar la hipoteca. Prueba con más dinero al mes, más entrada o más plazo.';
-  }
-  return 'No se ha podido calcular. Revisa los datos e inténtalo de nuevo.';
+  return t('errorUnknown');
 }
 
+let latestCall = 0;
+
 async function calculate() {
+  const call = ++latestCall;
   const invalid = firstInvalidField();
   if (invalid) {
-    showError(`Revisa «${labelOf(invalid)}»: debe estar entre ${number(invalid.min)} y ${number(invalid.max)}${invalid.step === '1' ? ', sin decimales' : ''}.`);
-    invalid.focus();
+    showError(t('errorRange', t(invalid.name), number(invalid.min), number(invalid.max), invalid.step === '1'));
     return;
   }
-  results.classList.add('loading');
+  const values = readForm();
   try {
     const response = await fetch('api/simulations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(readForm()),
+      body: JSON.stringify(values),
     });
     const body = await response.json();
+    if (call !== latestCall) return; // A newer calculation is on its way.
     if (!response.ok) {
       showError(explainProblem(body));
       return;
     }
+    const first = !simulation;
     simulation = body;
-    errorBox.hidden = true;
-    results.hidden = false;
+    request = values;
+    $('error').hidden = true;
+    results.forEach(node => {
+      node.hidden = false;
+      node.classList.remove('stale');
+    });
     render();
-  } catch {
-    showError('No hay conexión con el simulador. Comprueba que sigue en marcha.');
-  } finally {
-    results.classList.remove('loading');
+    if (first && !reducedMotion.matches) play();
+  } catch (error) {
+    if (call !== latestCall) return;
+    if (!(error instanceof TypeError) && !(error instanceof SyntaxError)) throw error;
+    showError(t('errorOffline'));
   }
+}
+
+let typing;
+function calculateSoon() {
+  clearTimeout(typing);
+  typing = setTimeout(calculate, 200);
 }
 
 /* ---------- Results ---------- */
 
-const leaderName = difference => difference > 0 ? 'Hipoteca e invertir' : 'Al contado';
+const snapshots = planId => simulation.plans.find(p => p.planId === planId).yearlySnapshots;
+const available = s => s.cash + s.investments - s.latentTax;
 const isTie = difference => Math.abs(difference) < 1;
+const planName = difference => t(difference > 0 ? 'mortgage' : 'cash');
+const lead = difference => isTie(difference) ? t('tie') : `+${euros(Math.abs(difference))}`;
 
 function render() {
-  renderVerdict();
-  renderHorizons();
-  renderScenarios();
+  renderYear();
+  renderDayOne();
+  renderHorizon();
   renderYearly();
   renderChart();
 }
 
-function renderVerdict() {
-  const last = simulation.horizons.at(-1);
-  const base = Number(last.difference);
-  const title = isTie(base)
-    ? `A ${last.years} años, los dos planes empatan`
-    : `A ${last.years} años gana ${base > 0 ? 'hipotecarse e invertir' : 'pagar al contado'}, por ${euros(Math.abs(base))}`;
-  document.getElementById('verdict').textContent = title;
+/** Everything that depends on the year chosen in the timeline. */
+function renderYear() {
+  const cash = snapshots(CASH)[year];
+  const mortgage = snapshots(MORTGAGE)[year];
+  const difference = mortgage.netWorth - cash.netWorth;
 
-  const flips = simulation.scenarios.some(s =>
-    !s.affordable || Math.sign(s.differences.at(-1).amount) !== Math.sign(base));
-  const today = isTie(base) ? '' : `Son ${euros(Math.abs(last.differenceToday))} de hoy, descontada la inflación. `;
-  document.getElementById('verdict-detail').textContent = today + (flips
-    ? 'Pero no es seguro: en alguno de los escenarios de abajo el resultado cambia.'
-    : 'El resultado se mantiene en todos los escenarios de abajo.');
+  $('verdict').textContent = year === 0 ? t('verdictToday')
+    : isTie(difference) ? t('verdictTie', year)
+    : t(difference > 0 ? 'verdictMortgage' : 'verdictCash', year, euros(Math.abs(difference)));
+  $('year').value = year;
+  $('year').setAttribute('aria-valuetext', yearName(year));
+  $('year-label').textContent = yearName(year);
 
-  const breakEven = last.breakEvenReturn;
-  document.getElementById('break-even').textContent =
-    `La cuota sería de ${euros(simulation.monthlyPayment)} al mes. ` + (breakEven === null
-      ? 'No hay ninguna rentabilidad razonable en la que los dos planes empaten.'
-      : `Hipotecarse compensa a ${last.years} años si la inversión rinde más de un ${percent(breakEven)} al año.`);
-}
-
-function renderHorizons() {
-  const cards = simulation.horizons.map(h => {
-    const difference = Number(h.difference);
-    const list = el('dl', {},
-      el('dt', { text: 'Al contado' }), el('dd', { text: euros(h.cashNetWorth) }),
-      el('dt', { text: 'Hipoteca e invertir' }), el('dd', { text: euros(h.mortgageNetWorth) }),
-      el('dt', { text: 'Rentabilidad para empatar' }),
-      el('dd', { text: h.breakEvenReturn === null ? 'No hay' : percent(h.breakEvenReturn) }));
-    return el('article', { className: 'horizon' },
-      el('h3', { text: `${TERMS[h.term]}: ${h.years} años` }),
-      el('p', { className: 'amount', text: isTie(difference) ? 'Empate' : `+${euros(Math.abs(difference))}` }),
-      el('p', { text: isTie(difference) ? 'Da igual un plan que otro' : `a favor de «${leaderName(difference)}»` }),
-      list);
+  const mostMoney = Math.max(...[CASH, MORTGAGE].flatMap(id => snapshots(id).map(available)));
+  const coin = drawScene($('scene'), $('sun'), {
+    progress: year / SIMULATION_YEARS,
+    mostMoney,
+    plans: [cash, mortgage].map((s, i) => ({
+      className: ['cash', 'mortgage'][i],
+      owned: s.propertyValue > 0 ? Math.max(0, 1 - s.mortgageDebt / s.propertyValue) : 1,
+      money: available(s),
+      ahead: !isTie(difference) && (difference > 0) === (i === 1),
+    })),
   });
-  document.getElementById('horizons').replaceChildren(...cards);
+  $('scene-key').textContent = t('sceneKey', euros(coin));
+
+  const payment = year < request.mortgageYears ? simulation.monthlyPayment : 0;
+  $('plans').replaceChildren(planSummary('cash', cash, 0), planSummary('mortgage', mortgage, payment));
+  document.querySelectorAll('#horizons button').forEach((button, i) =>
+    button.setAttribute('aria-pressed', String(simulation.horizons[i].years === year)));
 }
 
-function scenarioName({ scenario, investmentReturn }) {
-  const rate = percent(investmentReturn);
-  return {
-    PESSIMISTIC: `Pesimista: ${rate} al año`,
-    BASE: `Lo previsto: ${rate} al año`,
-    OPTIMISTIC: `Optimista: ${rate} al año`,
-    EARLY_CRASH: `La bolsa cae un 35 % el primer año y luego ${rate}`,
-  }[scenario];
+const yearName = value => value === 0 ? t('today') : t('yearNumber', value);
+
+function planSummary(className, snapshot, payment) {
+  const rows = [['available', available(snapshot)], ['debtRow', snapshot.mortgageDebt], ['paymentRow', payment]];
+  return el('div', { className: `plan ${className}` },
+    el('h3', { text: t(className) }),
+    el('p', { className: 'total', text: euros(snapshot.netWorth) }),
+    el('dl', {}, ...rows.flatMap(([key, value]) => [el('dt', { text: t(key) }), el('dd', { text: euros(value) })])));
 }
 
-function headerRow(titles) {
-  return el('thead', {}, el('tr', {}, ...titles.map(text => {
-    const cell = el('th', { text });
-    cell.scope = 'col';
-    return cell;
-  })));
+/** How each plan splits the same savings before anything grows. */
+function renderDayOne() {
+  const costs = request.housePrice * request.purchaseCostsRate;
+  const split = (className, houseKey, house, start) => {
+    const parts = [[houseKey, house, 'house'], ['dayCosts', costs, 'costs'],
+      ['dayReserve', start.cash, 'reserve'], ['dayInvested', start.investments, 'invested']]
+      .filter(([, amount]) => amount >= 1);
+    const bar = el('div', { className: 'split' }, ...parts.map(([, amount, part]) => {
+      const piece = el('i', { className: part });
+      piece.style.flexGrow = amount;
+      return piece;
+    }));
+    return el('div', { className: `plan ${className}` }, el('h3', { text: t(className) }), bar,
+      el('dl', {}, ...parts.flatMap(([key, amount, part]) => [
+        el('dt', {}, el('i', { className: part }), t(key)), el('dd', { text: euros(amount) })])));
+  };
+  const mortgage = snapshots(MORTGAGE)[0];
+  $('day-one').replaceChildren(
+    split('cash', 'dayHouse', request.housePrice, snapshots(CASH)[0]),
+    split('mortgage', 'dayDownPayment', request.housePrice - simulation.loanAmount, mortgage));
+
+  const payment = euros(simulation.monthlyPayment);
+  const reserveYears = mortgage.cash / simulation.monthlyPayment / 12;
+  const { fundsRunOutYear } = simulation.plans.find(p => p.planId === MORTGAGE);
+  $('reserve').textContent = [
+    mortgage.cash < 1 ? t('reserveNone', payment)
+      : reserveYears >= request.mortgageYears ? t('reserveCoversAll', payment)
+      : t('reserveLasts', payment, format(reserveYears, { maximumFractionDigits: 1 })),
+    fundsRunOutYear === null ? '' : t('runsOut', fundsRunOutYear),
+  ].join(' ').trim();
 }
 
-function rowHeader(text) {
-  const cell = el('th', { text });
-  cell.scope = 'row';
-  return cell;
+/** Everything that depends on the 5, 15 or 30 year comparison. */
+function renderHorizon() {
+  $('horizons').replaceChildren(...simulation.horizons.map((h, i) => {
+    const button = el('button', {},
+      el('span', { text: `${t(h.term)}, ${t('years', h.years)}` }),
+      el('strong', { text: lead(h.difference) }),
+      el('span', { text: isTie(h.difference) ? '' : planName(h.difference) }));
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(h.years === year));
+    button.addEventListener('click', () => {
+      horizon = i;
+      showYear(h.years);
+      renderHorizon();
+      document.querySelectorAll('#horizons button')[i].focus();
+    });
+    return button;
+  }));
+  renderTippingPoint();
+  renderScenarios();
+}
+
+function renderTippingPoint() {
+  const { years, breakEvenReturn, difference, differenceToday } = simulation.horizons[horizon];
+  const slider = $('return');
+  slider.value = returnField.value;
+  $('return-label').textContent = percent(request.investmentReturn);
+  slider.setAttribute('aria-valuetext', percent(request.investmentReturn));
+  $('break-even').textContent = breakEvenReturn === null ? t('noBreakEven')
+    : t('breakEven', years, percent(breakEvenReturn), euros(Math.abs(differenceToday)));
+
+  // Without a tie, the whole track takes the winner's colour.
+  const share = breakEvenReturn === null ? (difference > 0 ? 0 : 1)
+    : (breakEvenReturn * 100 - slider.min) / (slider.max - slider.min);
+  const visible = breakEvenReturn !== null && share >= 0 && share <= 1;
+  const clamped = Math.max(0, Math.min(1, share));
+  // The centre of the thumb travels from 14px to 100% - 14px.
+  slider.parentElement.style.setProperty('--tip', visible ? `calc(14px + ${clamped} * (100% - 28px))` : `${clamped * 100}%`);
+  $('tipping-mark').hidden = !visible;
+  $('tipping-mark').textContent = visible ? t('tiesAt', percent(breakEvenReturn)) : '';
 }
 
 function renderScenarios() {
-  const years = simulation.horizons.map(h => h.years);
-  const rows = simulation.scenarios.map(s => {
-    const cells = s.affordable
-      ? s.differences.map(({ amount }) => isTie(amount)
-        ? el('td', { text: 'Empate' })
-        : el('td', { text: `+${euros(Math.abs(amount))}` }, el('small', { text: leaderName(amount) })))
-      : [Object.assign(el('td', { text: 'No llega el dinero para pagar la hipoteca' }), { colSpan: years.length })];
-    return el('tr', {}, rowHeader(scenarioName(s)), ...cells);
-  });
-  document.getElementById('scenarios').replaceChildren(
-    headerRow(['Escenario', ...years.map(y => `${y} años`)]), el('tbody', {}, ...rows));
-}
+  const { years, difference } = simulation.horizons[horizon];
+  const amounts = simulation.scenarios.map(s => s.differences[horizon].amount);
+  const largest = Math.max(1, ...amounts.map(amount => Math.abs(amount)));
+  const changes = amounts.some(amount => Math.sign(amount) !== Math.sign(difference));
+  $('scenarios-help').textContent = t(changes ? 'changes' : 'holds', years);
 
-const snapshots = planId => simulation.plans.find(p => p.planId === planId).yearlySnapshots;
-const available = s => s.cash + s.investments - s.latentTax;
-const valueOf = s => measure === 'netWorth' ? s.netWorth : available(s);
-
-function series() {
-  return [
-    { className: 'cash', name: 'Al contado', values: snapshots(CASH).map(valueOf) },
-    { className: 'mortgage', name: 'Hipoteca e invertir', values: snapshots('MORTGAGE_AND_INVEST').map(valueOf) },
-  ];
+  $('scenarios').replaceChildren(...simulation.scenarios.map((s, i) => {
+    const amount = amounts[i];
+    const bar = el('i', { className: amount > 0 ? 'mortgage' : 'cash' });
+    bar.style.width = `${Math.abs(amount) / largest * 50}%`;
+    const runsOut = s.fundsRunOutYear !== null && s.fundsRunOutYear <= years;
+    return el('li', {},
+      el('div', { className: 'caption' },
+        el('span', { text: t(s.scenario, percent(s.investmentReturn)) }),
+        el('strong', { text: isTie(amount) ? t('tie') : `${lead(amount)} ${planName(amount)}` })),
+      el('div', { className: 'lean' }, bar),
+      ...(runsOut ? [el('p', { className: 'quiet', text: t('runsOutShort', s.fundsRunOutYear) })] : []));
+  }));
 }
 
 function renderYearly() {
-  const mortgage = snapshots('MORTGAGE_AND_INVEST');
-  const rows = snapshots(CASH).map((cash, year) => el('tr', {},
-    rowHeader(String(year)),
-    ...[cash.netWorth, mortgage[year].netWorth, available(cash), available(mortgage[year]), mortgage[year].mortgageDebt]
-      .map(value => el('td', { text: euros(value) }))));
-  document.getElementById('yearly').replaceChildren(
-    headerRow(['Año', 'Patrimonio, contado', 'Patrimonio, hipoteca', 'Disponible, contado', 'Disponible, hipoteca', 'Deuda pendiente']),
-    el('tbody', {}, ...rows));
+  const mortgage = snapshots(MORTGAGE);
+  const rows = snapshots(CASH).map((cash, i) => {
+    const header = el('th', { text: String(i) });
+    header.scope = 'row';
+    return el('tr', {}, header,
+      ...[cash.netWorth, mortgage[i].netWorth, available(cash), available(mortgage[i]), mortgage[i].mortgageDebt]
+        .map(value => el('td', { text: euros(value) })));
+  });
+  const titles = ['year', 'netWorthCash', 'netWorthMortgage', 'availableCash', 'availableMortgage', 'debt'].map(key => {
+    const cell = el('th', { text: t(key) });
+    cell.scope = 'col';
+    return cell;
+  });
+  $('yearly').replaceChildren(el('thead', {}, el('tr', {}, ...titles)), el('tbody', {}, ...rows));
+}
+
+/* ---------- Timeline ---------- */
+
+let playing;
+
+function showYear(next) {
+  cancelAnimationFrame(playing);
+  year = next;
+  renderYear();
+}
+
+function play() {
+  cancelAnimationFrame(playing);
+  if (reducedMotion.matches) {
+    showYear(SIMULATION_YEARS);
+    return;
+  }
+  const start = performance.now();
+  const frame = now => {
+    const next = Math.min(SIMULATION_YEARS, Math.floor(Math.max(0, now - start) / PLAY_MILLISECONDS * SIMULATION_YEARS));
+    if (next !== year) {
+      year = next;
+      renderYear();
+    }
+    if (next < SIMULATION_YEARS) playing = requestAnimationFrame(frame);
+  };
+  playing = requestAnimationFrame(frame);
+}
+
+function series() {
+  const valueOf = s => measure === 'netWorth' ? s.netWorth : available(s);
+  return [
+    { className: 'cash', name: t('cash'), values: snapshots(CASH).map(valueOf) },
+    { className: 'mortgage', name: t('mortgage'), values: snapshots(MORTGAGE).map(valueOf) },
+  ];
 }
 
 /* ---------- Chart ---------- */
@@ -224,10 +316,8 @@ function niceStep(range) {
   return [1, 2, 2.5, 5, 10].map(m => m * power).find(step => step >= raw);
 }
 
-const compact = value => new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
-
 function renderChart() {
-  document.getElementById('measure-help').textContent = MEASURES[measure];
+  document.getElementById('measure-help').textContent = t(`${measure}Help`);
   const container = document.getElementById('chart');
   const lines = series();
   const lastYear = lines[0].values.length - 1;
@@ -243,17 +333,17 @@ function renderChart() {
   const y = value => height - margin.bottom - (value - bottom) / (top - bottom) * (height - margin.top - margin.bottom);
 
   const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, height, role: 'img', tabindex: 0,
-    'aria-label': `Evolución en ${lastYear} años. Usa las flechas para recorrer los años; los datos están también en la tabla.` });
+    'aria-label': t('chartLabel', lastYear) });
 
   for (let tick = bottom; tick <= top + step / 2; tick += step) {
     root.append(
       svg('line', { x1: margin.left, x2: width - margin.right, y1: y(tick), y2: y(tick), class: Math.abs(tick) < step / 2 ? 'base' : 'grid' }),
-      svg('text', { x: margin.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, `${compact(tick)} €`));
+      svg('text', { x: margin.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, compactEuros(tick)));
   }
   const yearStep = width < 520 ? 10 : 5;
   for (let year = 0; year <= lastYear; year += yearStep) {
     root.append(svg('text', { x: x(year), y: height - 6, 'text-anchor': year === lastYear ? 'end' : 'middle' },
-      year === 0 ? 'Hoy' : `Año ${year}`));
+      year === 0 ? t('today') : t('yearNumber', year)));
   }
   for (const line of lines) {
     root.append(
@@ -278,7 +368,7 @@ function renderChart() {
       dot.setAttribute('cy', y(lines[i].values[current]));
       dot.setAttribute('visibility', 'visible');
     });
-    tooltip.replaceChildren(el('div', { text: current === 0 ? 'Hoy, recién comprada' : `Año ${current}` }),
+    tooltip.replaceChildren(el('div', { text: current === 0 ? t('today') : t('yearNumber', current) }),
       ...lines.map(line => el('div', {}, el('i', { className: line.className }),
         el('strong', { text: euros(line.values[current]) }), ` ${line.name}`)));
     tooltip.hidden = false;
@@ -317,23 +407,31 @@ function loadFromUrl() {
 }
 
 function shareUrl() {
-  const params = new URLSearchParams(fields.map(field => [field.name, field.value]));
+  const params = new URLSearchParams([...fields.map(field => [field.name, field.value]), ['lang', language]]);
   return `${location.origin}${location.pathname}?${params}`;
 }
 
+form.addEventListener('input', calculateSoon);
 form.addEventListener('submit', event => {
   event.preventDefault();
   calculate();
 });
 
-document.getElementById('share').addEventListener('click', async () => {
-  const status = document.getElementById('share-status');
+$('return').addEventListener('input', event => {
+  returnField.value = event.target.value;
+  $('return-label').textContent = percent(event.target.value / 100);
+  calculateSoon();
+});
+$('year').addEventListener('input', event => showYear(Number(event.target.value)));
+$('play').addEventListener('click', play);
+
+$('share').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(shareUrl());
-    status.textContent = 'Enlace copiado';
+    $('share-status').textContent = t('copied');
   } catch {
     history.replaceState(null, '', shareUrl());
-    status.textContent = 'Copia el enlace de la barra de direcciones';
+    $('share-status').textContent = t('copyFromBar');
   }
 });
 
@@ -343,6 +441,13 @@ document.querySelectorAll('[data-measure]').forEach(button => button.addEventLis
   renderChart();
 }));
 
+document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', () => {
+  setLanguage(button.dataset.language);
+  $('share-status').textContent = '';
+  if (simulation) render();
+  calculate(); // Also puts any error in the new language.
+}));
+
 let lastWidth = 0;
 new ResizeObserver(([entry]) => {
   const width = Math.round(entry.contentRect.width);
@@ -350,7 +455,8 @@ new ResizeObserver(([entry]) => {
     lastWidth = width;
     renderChart();
   }
-}).observe(document.getElementById('chart'));
+}).observe($('chart'));
 
+translatePage();
 loadFromUrl();
 calculate();

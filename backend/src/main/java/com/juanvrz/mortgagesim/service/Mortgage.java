@@ -26,6 +26,10 @@ final class Mortgage {
         return monthsLeft > 0 ? payment : 0;
     }
 
+    boolean isRepaid() {
+        return monthsLeft == 0;
+    }
+
     double debt() {
         return debt;
     }
