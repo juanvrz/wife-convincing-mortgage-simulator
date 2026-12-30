@@ -1,5 +1,6 @@
 package com.juanvrz.mortgagesim;
 
+import com.juanvrz.mortgagesim.desktop.DesktopLauncher;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -7,6 +8,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class MortgageSimulatorApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(MortgageSimulatorApplication.class, args);
+        // Set by the packaged .exe; everything else runs as a plain web server.
+        if (Boolean.getBoolean("mortgagesim.desktop")) {
+            DesktopLauncher.launch(args);
+        } else {
+            SpringApplication.run(MortgageSimulatorApplication.class, args);
+        }
     }
 }
